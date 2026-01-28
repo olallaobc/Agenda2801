@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>AgéncIAm — Mini gestor de agenda visual</title>
+<!-- Tailwind CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+    // Tailwind theme extension for palette
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#ecfeff',
+              100: '#cffafe',
+              200: '#99f6e4',
+              300: '#5eead4',
+              400: '#2dd4bf',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a'
+            },
+            night: {
+              900: '#0b1220',
+              800: '#0f1724',
+              700: '#122033'
+            }
+          }
+        }
+      }
+    }
+  </script>
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&amp;family=Public+Sans:wght@300;400;600&amp;display=swap" rel="stylesheet"/>
+<style>
+    :root {
+      --bg: #0b1220;
+      --card: rgba(255,255,255,0.03);
+      --muted: rgba(255,255,255,0.6);
+    }
+    html,body { height:100%; }
+    body {
+      font-family: "Inter", "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: radial-gradient(1200px 600px at 10% 10%, rgba(20,184,166,0.06), transparent),
+                  radial-gradient(1000px 500px at 90% 90%, rgba(14,165,233,0.04), transparent),
+                  var(--bg);
+      color: #e6eef5;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+    .glass { background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border: 1px solid rgba(255,255,255,0.04); backdrop-filter: blur(6px); }
+    ::-webkit-scrollbar { height:8px; width:8px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.06); border-radius:8px; }
+
+    /* Make selects dark with white text */
+    select, input[type="datetime-local"], input[type="text"], input[type="tel"], input[type="email"] {
+      color: #e6eef5;
+    }
+    select {
+      background: rgba(10,13,20,0.8) !important;
+      color: #ffffff !important;
+      border: 1px solid rgba(255,255,255,0.06) !important;
+    }
+    /* Some browsers don't allow styling <option> fully, but this helps most */
+    select option {
+      background: #0f1724;
+      color: #fff;
+    }
+
+    /* Notification modal simple animation */
+    @keyframes pop {
+      from { transform: translateY(12px) scale(0.98); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: pop 220ms cubic-bezier(.2,.9,.3,1); }
+  </style>
+<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet"/><link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet"/></head>
+<body class="p-6">
+<header class="max-w-7xl mx-auto mb-6">
+<div class="flex items-center justify-between gap-4">
+<div class="flex items-center gap-4">
+<div class="w-14 h-14 flex items-center justify-center rounded-2xl bg-gradient-to-br from-brand-600 to-brand-400 text-night-900 font-extrabold text-xl">AI</div>
+<div>
+<h1 class="text-2xl font-extrabold">AgéncIAm</h1>
+<p class="text-sm text-gray-300">Mini gestor de agenda visual — diseño Kanban • Datos en LocalStorage</p>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<button class="px-4 py-2 glass rounded-md text-sm font-medium hover:opacity-90" id="openRegistryBtn">Registro de datos</button>
+<button class="px-4 py-2 bg-brand-600 hover:bg-brand-500 rounded-md text-sm font-semibold" id="exportCsvBtn">Exportar CSV</button>
+<button class="px-3 py-2 text-sm rounded-md bg-red-600/80 hover:bg-red-600" id="clearAllBtn">Borrar todo</button>
+</div>
+</div>
+</header>
+<main class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
+<!-- Form panel -->
+<section class="col-span-1 glass rounded-2xl p-5 shadow-xl">
+<h2 class="text-lg font-semibold mb-3">Añadir cita</h2>
+<form class="space-y-3" id="entryForm">
+<label class="block text-sm">Fecha y hora
+          <input class="mt-1 w-full rounded-md p-2 bg-transparent border border-white/6 text-sm" id="dateInput" required="" type="datetime-local"/>
+</label>
+<label class="block text-sm">Nombre completo
+          <input class="mt-1 w-full rounded-md p-2 bg-transparent border border-white/6 text-sm" id="nameInput" placeholder="Ej. María Rodríguez" required="" type="text"/>
+</label>
+<label class="block text-sm">Teléfono
+          <input class="mt-1 w-full rounded-md p-2 bg-transparent border border-white/6 text-sm" id="phoneInput" placeholder="+34 600 000 000" required="" type="tel"/>
+</label>
+<label class="block text-sm">Correo electrónico
+          <input class="mt-1 w-full rounded-md p-2 bg-transparent border border-white/6 text-sm" id="emailInput" placeholder="nombre@dominio.com" required="" type="email"/>
+</label>
+<label class="block text-sm">Observaciones
+          <select class="mt-1 w-full rounded-md p-2 bg-transparent border border-white/6 text-sm" id="obsInput">
+<option>Venta</option>
+<option>Compra</option>
+<option>Reunión</option>
+<option>Gestión Interna</option>
+</select>
+</label>
+<div class="flex items-center gap-2">
+<button class="px-4 py-2 bg-brand-500 hover:bg-brand-400 rounded-md font-semibold" id="addBtn" type="submit">Añadir</button>
+<button class="px-3 py-2 bg-white/5 rounded-md" id="clearFormBtn" type="button">Limpiar</button>
+</div>
+</form>
+</section>
+<!-- Kanban board (main) -->
+<section class="lg:col-span-2">
+<div class="glass rounded-2xl p-4 shadow-xl">
+<div class="flex items-center justify-between mb-4">
+<h2 class="text-lg font-semibold">Tablero Kanban — Pendientes</h2>
+<div class="text-sm text-gray-300">Solo se muestran aquí las entradas con resultado <strong>Pendiente</strong>. Cambia el resultado para cerrar o rechazar.</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="board">
+<!-- Cards inserted here -->
+</div>
+</div>
+</section>
+</main>
+<!-- Registry Modal -->
+<div class="fixed inset-0 hidden items-center justify-center z-50" id="registryModal">
+<div class="absolute inset-0 bg-black/60"></div>
+<div class="relative max-w-5xl w-full mx-4 glass rounded-xl p-4 z-10">
+<div class="flex items-center justify-between mb-3">
+<h3 class="text-lg font-semibold">Registro de datos (todas las entradas)</h3>
+<div class="flex gap-2">
+<button class="px-3 py-1 bg-brand-600 rounded-md text-sm" id="downloadCsvBtn">Descargar CSV</button>
+<button class="px-3 py-1 bg-white/5 rounded-md text-sm" id="closeRegistryBtn">Cerrar</button>
+</div>
+</div>
+<div class="overflow-auto max-h-[60vh]">
+<table class="min-w-full text-sm" id="registryTable">
+<thead class="text-left sticky top-0 bg-black/40">
+<tr>
+<th class="p-2">Fecha</th>
+<th class="p-2">Nombre</th>
+<th class="p-2">Teléfono</th>
+<th class="p-2">Correo</th>
+<th class="p-2">Observaciones</th>
+<th class="p-2">Resultado</th>
+<th class="p-2">Última modificación</th>
+</tr>
+</thead>
+<tbody id="registryBody"></tbody>
+</table>
+</div>
+</div>
+</div>
+<!-- Reagendar Modal -->
+<div class="fixed inset-0 hidden items-center justify-center z-50" id="rescheduleModal">
+<div class="absolute inset-0 bg-black/60"></div>
+<div class="relative max-w-md w-full mx-4 glass rounded-lg p-4 z-10">
+<h4 class="font-semibold mb-2">Reagendar cita</h4>
+<input class="w-full p-2 rounded-md bg-transparent border border-white/6 mb-3" id="rescheduleDate" type="datetime-local"/>
+<div class="flex justify-end gap-2">
+<button class="px-3 py-1 rounded-md bg-white/5" id="cancelReschedule">Cancelar</button>
+<button class="px-3 py-1 rounded-md bg-brand-600" id="confirmReschedule">Guardar</button>
+</div>
+</div>
+</div>
+<!-- Notification Modal -->
+<div class="fixed inset-0 hidden items-center justify-center z-60" id="notifyModal">
+<div class="absolute inset-0 bg-black/70"></div>
+<div class="relative max-w-lg w-full mx-4 glass rounded-xl p-5 z-70 animate-pop">
+<h3 class="text-lg font-bold mb-2">Recordatorio de cita</h3>
+<div class="text-sm text-gray-200 mb-4" id="notifyContent"></div>
+<div class="flex justify-end gap-2">
+<button class="px-3 py-1 rounded-md bg-white/5" id="notifyCloseBtn">Cerrar</button>
+<button class="px-3 py-1 rounded-md bg-brand-600" id="notifyRescheduleBtn">Reagendar</button>
+</div>
+</div>
+</div>
+<footer class="max-w-7xl mx-auto mt-6 text-center text-xs text-gray-400">
+<div class="mb-2">Diseño: minimalista profesional • Paleta azul-verde • Fondo oscuro</div>
+<div>Esta aplicación funciona completamente en el navegador y guarda los datos en <strong>LocalStorage</strong> (solo en este equipo y navegador).</div>
+<div class="mt-2 text-left mx-auto max-w-xl">
+</ol>
+</div>
+</footer>
+<script>
+    // ========== UTILIDADES ==========
+    const STORAGE_KEY = 'agenciAAm_entries_v1';
+
+    function uid() {
+      return 'id-' + Math.random().toString(36).slice(2,10);
+    }
+
+    function saveEntries(entries) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    }
+    function loadEntries() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        // Ensure legacy entries have notified flag
+        return arr.map(e => ({ ...e, notified: e.notified === true ? true : false }));
+      } catch (e) {
+        console.error('Error leyendo LocalStorage', e);
+        return [];
+      }
+    }
+
+    function formatDateLocal(dtStr) {
+      if (!dtStr) return '';
+      const d = new Date(dtStr);
+      if (isNaN(d)) return dtStr;
+      return d.toLocaleString(undefined, { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+    }
+
+    function openTeamsChatByEmail(email) {
+      const teamsUrl = `https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(email)}`;
+      window.open(teamsUrl, '_blank');
+    }
+    function openTeamsCallByPhone(phone) {
+      const teamsCall = `https://teams.microsoft.com/l/call/0/0?users=${encodeURIComponent(phone)}`;
+      window.open(teamsCall, '_blank');
+    }
+
+    // CSV export WITHOUT columna "fecha"
+    function toCSV(rows) {
+      const esc = (v) => {
+        if (v === null || v === undefined) return '';
+        const s = String(v);
+        if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+          return '"' + s.replaceAll('"','""') + '"';
+        }
+        return s;
+      };
+      const headers = ['id','fecha_iso','nombre','telefono','correo','observaciones','resultado','updatedAt'];
+      const lines = [headers.join(',')];
+      for (const r of rows) {
+        const line = headers.map(h => esc(r[h])).join(',');
+        lines.push(line);
+      }
+      return lines.join('\n');
+    }
+
+    function pad(n) { return String(n).padStart(2,'0'); }
+    function filenameWithTimestamp() {
+      const now = new Date();
+      const YYYY = now.getFullYear();
+      const MM = pad(now.getMonth()+1);
+      const DD = pad(now.getDate());
+      const HH = pad(now.getHours());
+      const mm = pad(now.getMinutes());
+      return `AgencIAm_${YYYY}${MM}${DD}_${HH}${mm}.csv`;
+    }
+
+    // Audio: short beep using Web Audio API
+    let audioContext = null;
+    function ensureAudioContext() {
+      if (!audioContext) {
+        try {
+          audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        } catch (e) {
+          audioContext = null;
+        }
+      }
+      return audioContext;
+    }
+    function playNotificationSound() {
+      const ac = ensureAudioContext();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(880, now); // A5 tone
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(0.12, now + 0.01);
+      g.gain.linearRampToValueAtTime(0.001, now + 0.18);
+      o.connect(g);
+      g.connect(ac.destination);
+      o.start(now);
+      o.stop(now + 0.2);
+    }
+
+    // ========== APP ==========
+    const entryForm = document.getElementById('entryForm');
+    const dateInput = document.getElementById('dateInput');
+    const nameInput = document.getElementById('nameInput');
+    const phoneInput = document.getElementById('phoneInput');
+    const emailInput = document.getElementById('emailInput');
+    const obsInput = document.getElementById('obsInput');
+    const addBtn = document.getElementById('addBtn');
+    const board = document.getElementById('board');
+    const registryModal = document.getElementById('registryModal');
+    const registryBody = document.getElementById('registryBody');
+    const openRegistryBtn = document.getElementById('openRegistryBtn');
+    const closeRegistryBtn = document.getElementById('closeRegistryBtn');
+    const downloadCsvBtn = document.getElementById('downloadCsvBtn');
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
+    const clearAllBtn = document.getElementById('clearAllBtn');
+    const clearFormBtn = document.getElementById('clearFormBtn');
+
+    const rescheduleModal = document.getElementById('rescheduleModal');
+    const rescheduleDate = document.getElementById('rescheduleDate');
+    const confirmReschedule = document.getElementById('confirmReschedule');
+    const cancelReschedule = document.getElementById('cancelReschedule');
+
+    const notifyModal = document.getElementById('notifyModal');
+    const notifyContent = document.getElementById('notifyContent');
+    const notifyCloseBtn = document.getElementById('notifyCloseBtn');
+    const notifyRescheduleBtn = document.getElementById('notifyRescheduleBtn');
+
+    let entries = loadEntries();
+    let pendingRescheduleId = null;
+    let activeNotificationEntryId = null;
+
+    // Render board: only show entries with resultado === 'Pendiente'
+    function renderBoard() {
+      board.innerHTML = '';
+      const pendings = entries.filter(e => e.resultado === 'Pendiente').sort((a,b)=> new Date(a.fecha_iso) - new Date(b.fecha_iso));
+      if (pendings.length === 0) {
+        board.innerHTML = `<div class="col-span-full text-center text-gray-400 py-12">No hay citas pendientes. Añade una nueva cita en el formulario.</div>`;
+        return;
+      }
+      pendings.forEach(entry => {
+        const card = document.createElement('div');
+        card.className = 'glass rounded-xl p-3 flex flex-col gap-2 shadow';
+        card.dataset.id = entry.id;
+
+        const header = document.createElement('div');
+        header.className = 'flex items-start gap-3';
+
+        const selWrap = document.createElement('div');
+        selWrap.className = 'flex-shrink-0';
+        const resultadoSelect = document.createElement('select');
+        resultadoSelect.className = 'rounded-md p-1 text-sm bg-transparent border border-white/6';
+        ['Cerrado','Pendiente','Sin Acuerdo'].forEach(opt=>{
+          const o = document.createElement('option'); o.value = opt; o.textContent = opt;
+          if (opt === entry.resultado) o.selected = true;
+          resultadoSelect.appendChild(o);
+        });
+        selWrap.appendChild(resultadoSelect);
+
+        const mainInfo = document.createElement('div');
+        mainInfo.className = 'flex-1';
+
+        const fechaEl = document.createElement('div');
+        fechaEl.className = 'text-xs text-gray-300';
+        fechaEl.textContent = formatDateLocal(entry.fecha_iso);
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'font-semibold';
+        nameEl.textContent = entry.nombre;
+
+        mainInfo.appendChild(fechaEl);
+        mainInfo.appendChild(nameEl);
+
+        header.appendChild(selWrap);
+        header.appendChild(mainInfo);
+
+        const contactRow = document.createElement('div');
+        contactRow.className = 'flex items-center justify-between gap-3 text-sm text-gray-200';
+
+        const leftCol = document.createElement('div');
+        leftCol.className = 'flex flex-col gap-1';
+
+        const phoneLink = document.createElement('a');
+        phoneLink.href = '#';
+        phoneLink.className = 'underline text-sm';
+        phoneLink.textContent = entry.telefono;
+        phoneLink.addEventListener('click', (ev)=>{
+          ev.preventDefault();
+          try {
+            openTeamsCallByPhone(entry.telefono);
+          } catch(e) {
+            window.location.href = 'tel:' + entry.telefono;
+          }
+        });
+
+        const emailLink = document.createElement('a');
+        emailLink.href = '#';
+        emailLink.className = 'underline text-sm';
+        emailLink.textContent = entry.correo;
+        emailLink.addEventListener('click', (ev)=>{
+          ev.preventDefault();
+          try {
+            openTeamsChatByEmail(entry.correo);
+          } catch(e) {
+            window.location.href = 'mailto:' + entry.correo;
+          }
+        });
+
+        leftCol.appendChild(phoneLink);
+        leftCol.appendChild(emailLink);
+
+        const rightCol = document.createElement('div');
+        rightCol.className = 'flex flex-col items-end gap-2';
+
+        const obsBadge = document.createElement('div');
+        obsBadge.className = 'text-xs px-2 py-1 rounded-md bg-white/3';
+        obsBadge.textContent = entry.observaciones;
+
+        const rowActions = document.createElement('div');
+        rowActions.className = 'flex gap-2';
+
+        const reschedBtn = document.createElement('button');
+        reschedBtn.className = 'text-xs px-2 py-1 rounded-md bg-white/5';
+        reschedBtn.textContent = 'Reagendar';
+        reschedBtn.addEventListener('click', ()=>{
+          pendingRescheduleId = entry.id;
+          rescheduleDate.value = entry.fecha_iso.slice(0,16);
+          rescheduleModal.classList.remove('hidden');
+          rescheduleModal.classList.add('flex');
+          // focus the input to open picker on some devices
+          setTimeout(()=> rescheduleDate.focus(), 120);
+        });
+
+        rowActions.appendChild(reschedBtn);
+
+        rightCol.appendChild(obsBadge);
+        rightCol.appendChild(rowActions);
+
+        contactRow.appendChild(leftCol);
+        contactRow.appendChild(rightCol);
+
+        const footer = document.createElement('div');
+        footer.className = 'text-xs text-gray-400 flex items-center justify-between';
+        const updated = new Date(entry.updatedAt || entry.createdAt);
+        footer.innerHTML = `<span>Creado: ${new Date(entry.createdAt).toLocaleString()}</span><span>Última actualización: ${updated.toLocaleString()}</span>`;
+
+        card.appendChild(header);
+        card.appendChild(contactRow);
+        card.appendChild(footer);
+
+        resultadoSelect.addEventListener('change', (e)=>{
+          const newVal = e.target.value;
+          updateEntryResult(entry.id, newVal);
+        });
+
+        board.appendChild(card);
+      });
+    }
+
+    function renderRegistry() {
+      registryBody.innerHTML = '';
+      const sorted = [...entries].sort((a,b)=> new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
+      for (const e of sorted) {
+        const tr = document.createElement('tr');
+        tr.className = 'border-b border-white/4';
+        tr.innerHTML = `
+          <td class="p-2 align-top">${formatDateLocal(e.fecha_iso)}</td>
+          <td class="p-2 align-top">${escapeHtml(e.nombre)}</td>
+          <td class="p-2 align-top"><a href="#" data-phone="${escapeHtml(e.telefono)}" class="underline">${escapeHtml(e.telefono)}</a></td>
+          <td class="p-2 align-top"><a href="#" data-email="${escapeHtml(e.correo)}" class="underline">${escapeHtml(e.correo)}</a></td>
+          <td class="p-2 align-top">${escapeHtml(e.observaciones)}</td>
+          <td class="p-2 align-top">${escapeHtml(e.resultado)}</td>
+          <td class="p-2 align-top">${new Date(e.updatedAt || e.createdAt).toLocaleString()}</td>
+        `;
+        registryBody.appendChild(tr);
+      }
+      registryBody.querySelectorAll('a[data-email]').forEach(a=>{
+        a.addEventListener('click', (ev)=>{
+          ev.preventDefault();
+          const mail = a.getAttribute('data-email');
+          openTeamsChatByEmail(mail);
+        });
+      });
+      registryBody.querySelectorAll('a[data-phone]').forEach(a=>{
+        a.addEventListener('click', (ev)=>{
+          ev.preventDefault();
+          const phone = a.getAttribute('data-phone');
+          openTeamsCallByPhone(phone);
+        });
+      });
+    }
+
+    function escapeHtml(s) {
+      if (!s) return '';
+      return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    }
+
+    // Add entry
+    entryForm.addEventListener('submit', (ev)=>{
+      ev.preventDefault();
+      const fechaRaw = dateInput.value;
+      const nombre = nameInput.value.trim();
+      const telefono = phoneInput.value.trim();
+      const correo = emailInput.value.trim();
+      const observaciones = obsInput.value;
+
+      if (!fechaRaw || !nombre || !telefono || !correo) {
+        alert('Rellena todos los campos obligatorios.');
+        return;
+      }
+
+      const newEntry = {
+        id: uid(),
+        fecha_iso: fechaRaw,
+        nombre,
+        telefono,
+        correo,
+        observaciones,
+        resultado: 'Pendiente',
+        notified: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      entries.push(newEntry);
+      saveEntries(entries);
+      renderBoard();
+      entryForm.reset();
+      nameInput.focus();
+    });
+
+    clearFormBtn.addEventListener('click', ()=>{
+      entryForm.reset();
+    });
+
+    function updateEntryResult(id, newResult) {
+      const idx = entries.findIndex(e=>e.id===id);
+      if (idx === -1) return;
+      entries[idx].resultado = newResult;
+      entries[idx].updatedAt = new Date().toISOString();
+
+      saveEntries(entries);
+      renderBoard();
+      if (!registryModal.classList.contains('hidden')) renderRegistry();
+    }
+
+    // Reagendar handlers
+    confirmReschedule.addEventListener('click', ()=>{
+      const newDate = rescheduleDate.value;
+      if (!newDate) {
+        alert('Selecciona fecha y hora válidas.');
+        return;
+      }
+      if (!pendingRescheduleId) return;
+      const idx = entries.findIndex(e=>e.id === pendingRescheduleId);
+      if (idx === -1) return;
+      entries[idx].fecha_iso = newDate;
+      entries[idx].updatedAt = new Date().toISOString();
+      entries[idx].notified = false; // reset notify flag for new date
+      saveEntries(entries);
+      pendingRescheduleId = null;
+      rescheduleModal.classList.remove('flex');
+      rescheduleModal.classList.add('hidden');
+      renderBoard();
+      if (!registryModal.classList.contains('hidden')) renderRegistry();
+    });
+
+    cancelReschedule.addEventListener('click', ()=>{
+      pendingRescheduleId = null;
+      rescheduleModal.classList.remove('flex');
+      rescheduleModal.classList.add('hidden');
+    });
+
+    // --- Auto-close/blur on datetime-local selection ---
+    // When the user changes dateInput (selects minutes), blur the input to close picker.
+    dateInput.addEventListener('change', ()=>{
+      // blur to close native picker on many browsers/devices
+      dateInput.blur();
+    });
+
+    // In Reagendar: when user changes rescheduleDate (selects minutes) auto-save and close modal
+    rescheduleDate.addEventListener('change', ()=>{
+      // blur to close native picker
+      rescheduleDate.blur();
+      // auto-confirm save (so the modal closes with the newly chosen date)
+      if (pendingRescheduleId) {
+        confirmReschedule.click();
+      }
+    });
+
+    // Registry modal open/close
+    openRegistryBtn.addEventListener('click', ()=>{
+      registryModal.classList.remove('hidden');
+      registryModal.classList.add('flex');
+      renderRegistry();
+    });
+    closeRegistryBtn.addEventListener('click', ()=>{
+      registryModal.classList.remove('flex');
+      registryModal.classList.add('hidden');
+    });
+
+    downloadCsvBtn.addEventListener('click', ()=>{
+      const csv = toCSV(entries);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filenameWithTimestamp();
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    exportCsvBtn.addEventListener('click', ()=>{
+      const csv = toCSV(entries);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filenameWithTimestamp();
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    clearAllBtn.addEventListener('click', ()=>{
+      if (!confirm('¿Borrar todas las entradas del LocalStorage? Esta acción no se puede deshacer.')) return;
+      entries = [];
+      saveEntries(entries);
+      renderBoard();
+      if (!registryModal.classList.contains('hidden')) renderRegistry();
+    });
+
+    // Initial render
+    renderBoard();
+
+    // On load, set placeholder date to next hour
+    (function setDefaultDate() {
+      const now = new Date();
+      now.setMinutes(0);
+      now.setSeconds(0);
+      now.setHours(now.getHours()+1);
+      const isoLocal = now.toISOString().slice(0,16);
+      dateInput.value = isoLocal;
+    })();
+
+    // Small UX: first-use toast
+    (function showFirstUse() {
+      const key = 'agenciAAm_seen_instructions_v1';
+      if (!localStorage.getItem(key)) {
+        const t = document.createElement('div');
+        t.className = 'fixed bottom-6 left-6 glass rounded-md p-3 text-sm';
+        t.innerHTML = '<strong>Consejo:</strong> Guarda este archivo y ábrelo con <strong>doble clic</strong> para ejecutarlo localmente.';
+        document.body.appendChild(t);
+        setTimeout(()=> t.remove(), 8000);
+        localStorage.setItem(key,'1');
+      }
+    })();
+
+    // Accessibility: Esc key to close modals
+    window.addEventListener('keydown', (e)=>{
+      if (e.key === 'Escape') {
+        if (!registryModal.classList.contains('hidden')) {
+          registryModal.classList.remove('flex'); registryModal.classList.add('hidden');
+        }
+        if (!rescheduleModal.classList.contains('hidden')) {
+          rescheduleModal.classList.remove('flex'); rescheduleModal.classList.add('hidden');
+        }
+        if (!notifyModal.classList.contains('hidden')) {
+          notifyModal.classList.remove('flex'); notifyModal.classList.add('hidden');
+        }
+      }
+    });
+
+    // ========== Notification checker ==========
+    // Every 15 seconds check for pending entries whose fecha_iso <= now and not yet notified
+    function checkForNotifications() {
+      const now = new Date();
+      // find earliest pending unnotified
+      const candidate = entries
+        .filter(e => e.resultado === 'Pendiente' && !e.notified && new Date(e.fecha_iso) <= now)
+        .sort((a,b)=> new Date(a.fecha_iso) - new Date(b.fecha_iso))[0];
+      if (candidate) {
+        // show popup
+        activeNotificationEntryId = candidate.id;
+        showNotificationFor(candidate);
+      }
+    }
+
+    function showNotificationFor(entry) {
+      notifyContent.innerHTML = `<div><strong>${escapeHtml(entry.nombre)}</strong></div>
+        <div class="text-sm text-gray-300">Fecha: ${formatDateLocal(entry.fecha_iso)}</div>
+        <div class="text-sm text-gray-300">Observaciones: ${escapeHtml(entry.observaciones)}</div>
+        <div class="mt-2 text-xs text-gray-400">Puedes cerrar este aviso o reagendar la cita.</div>
+      `;
+      notifyModal.classList.remove('hidden');
+      notifyModal.classList.add('flex');
+
+      // Try to play sound (may be blocked until user interacts with page)
+      try { playNotificationSound(); } catch(e){ /* silent */ }
+
+      // mark as notified so that it doesn't keep repeating
+      const idx = entries.findIndex(e=>e.id === entry.id);
+      if (idx !== -1) {
+        entries[idx].notified = true;
+        entries[idx].updatedAt = new Date().toISOString();
+        saveEntries(entries);
+        if (!registryModal.classList.contains('hidden')) renderRegistry();
+      }
+    }
+
+    notifyCloseBtn.addEventListener('click', ()=>{
+      notifyModal.classList.remove('flex');
+      notifyModal.classList.add('hidden');
+      activeNotificationEntryId = null;
+      renderBoard();
+    });
+
+    notifyRescheduleBtn.addEventListener('click', ()=>{
+      // Open reschedule modal for that entry
+      notifyModal.classList.remove('flex'); notifyModal.classList.add('hidden');
+      const id = activeNotificationEntryId;
+      if (!id) return;
+      const idx = entries.findIndex(e=>e.id === id);
+      if (idx === -1) return;
+      pendingRescheduleId = id;
+      rescheduleDate.value = entries[idx].fecha_iso.slice(0,16);
+      rescheduleModal.classList.remove('hidden'); rescheduleModal.classList.add('flex');
+      setTimeout(()=> rescheduleDate.focus(), 120);
+      activeNotificationEntryId = null;
+    });
+
+    // check periodically
+    setInterval(checkForNotifications, 15000);
+    // also check immediately on load
+    setTimeout(checkForNotifications, 2000);
+
+    // ========== End app ==========
+  </script>
+<!-- Botón para abrir el modal -->
+<div class="fixed bottom-4 right-4 z-50">
+<button class="bg-teal-600 text-white px-4 py-2 rounded shadow hover:bg-teal-700" onclick="document.getElementById('modalUso').classList.remove('hidden')">Información de uso</button>
+</div>
+<!-- Modal -->
+<div class="hidden fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50" id="modalUso">
+<div class="bg-gray-900 text-white p-6 rounded-lg max-w-xl shadow-xl border border-teal-500">
+<ul class="list-disc pl-5 space-y-3 text-sm">
+<li>Guarda este archivo con la extensión <strong>.html</strong> (por ejemplo <em>AgencIAm.html</em>).</li>
+<li>Haz doble clic en el archivo para abrirlo en tu navegador por defecto (Chrome, Edge, Firefox, etc.).</li>
+<li>Rellena el formulario y pulsa <strong>Añadir</strong>. Las citas se guardan en tu equipo usando <em>LocalStorage</em>.</li>
+<li>Haz clic en el teléfono o correo electrónico para redirigirte a Teams.</li>
+<li>Reagenda las citas en caso de no producirse un cierre.</li>
+<li>Las citas cerradas desaparecerán del tablero pero las puedes encontrar en Exportar CSV o en Registro de datos</li>
+<li>Pulsa <strong>Exportar CSV</strong> o en <em>Registro de datos → Descargar CSV</em> para guardar un archivo.</li>
+<li>En caso de no realizar la gestión agendada, aparecerá un pop up de aviso</li>
+<li><strong>Nota:</strong> el sonido de aviso puede requerir que interactúes con la página primero (política de autoplay del navegador). Si no oyes el aviso, haz clic en cualquier parte de la página para habilitar audio.</li>
+</ul>
+<div class="mt-6 text-right">
+<button class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded" onclick="document.getElementById('modalUso').classList.add('hidden')">Cerrar</button>
+</div>
+</div>
+</div>
+</body>
+</html>
